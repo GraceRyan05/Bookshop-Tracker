@@ -18,6 +18,12 @@ import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import org.setu.bookshoptracker.R
 import org.setu.bookshoptracker.main.Bookshop
+import org.setu.bookshoptracker.views.allbooks.AllBooksView
+import org.setu.bookshoptracker.views.bookshoplist.BookshopListView
+import org.setu.bookshoptracker.views.mainmenu.MainMenuView
+import org.setu.bookshoptracker.views.mappicker.MapPickerView
+import org.setu.bookshoptracker.views.settings.SettingsView
+import timber.log.Timber
 
 class BookshopView : AppCompatActivity() {
 
@@ -71,7 +77,7 @@ class BookshopView : AppCompatActivity() {
         }
 
         cameraPhotoButton.setOnClickListener {
-            presenter.doSelectImage()
+            presenter.doTakePhoto()
         }
 
         findViewById<Button>(R.id.buttonLoc).setOnClickListener {
@@ -86,6 +92,8 @@ class BookshopView : AppCompatActivity() {
         } else {
             formTitle.text = "Add Bookshop"
         }
+
+        presenter.doLoadExistingBookshop()
 
         saveButton.setOnClickListener {
             val rating = ratingBar.rating.toDouble()

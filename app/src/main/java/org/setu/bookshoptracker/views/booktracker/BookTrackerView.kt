@@ -48,6 +48,9 @@ class BookTrackerView : AppCompatActivity() {
         authorInput = findViewById(R.id.bookAuthorInput)
         readInput = findViewById(R.id.bookReadInput)
 
+        // Safe call: Load shop title after views have been initialized!
+        presenter.doSetupShopTitle()
+
         val addBookButton = findViewById<Button>(R.id.addBookButton)
         addBookButton.setOnClickListener {
             presenter.doAddBook(
