@@ -1,6 +1,5 @@
 package org.setu.bookshoptracker.views.maplist
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -19,14 +18,8 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
-import org.setu.bookshoptracker.AppData
 import org.setu.bookshoptracker.R
 import org.setu.bookshoptracker.main.Bookshop
-import org.setu.bookshoptracker.views.allbooks.AllBooksView
-import org.setu.bookshoptracker.views.bookshop.BookshopView
-import org.setu.bookshoptracker.views.bookshoplist.BookshopListView
-import org.setu.bookshoptracker.views.mainmenu.MainMenuView
-import org.setu.bookshoptracker.views.settings.SettingsView
 
 class MapListView : AppCompatActivity() {
 
@@ -36,8 +29,6 @@ class MapListView : AppCompatActivity() {
     private lateinit var txtDescription: TextView
     private lateinit var imgPlace: ImageView
     private lateinit var mapEditButton: Button
-
-    private var selectedBookshop: Bookshop? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,65 +55,18 @@ class MapListView : AppCompatActivity() {
         mapView.setMultiTouchControls(true)
         mapView.overlays.add(CopyrightOverlay(this))
 
-        mapEditButton.setOnClickListener {
-            selectedBookshop?.let { shop ->
-                val intent = Intent(this, BookshopView::class.java)
-                intent.putExtra("id", shop.id)
-                startActivity(intent)
-            }
-        }
+        mapEditButton.setOnClickListener { presenter.doEditSelectedBookshop() }
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigationView)
         bottomNav.selectedItemId = R.id.nav_bookshops
+        bottomNav.setOnItemSelectedListener { item -> presenter.doNavigate(item.itemId) }
 
-        bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> {
-                    startActivity(Intent(this, MainMenuView::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_bookshops -> {
-                    startActivity(Intent(this, BookshopListView::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_add -> {
-                    startActivity(Intent(this, BookshopView::class.java))
-                    true
-                }
-                R.id.nav_books -> {
-                    startActivity(Intent(this, AllBooksView::class.java))
-                    true
-                }
-                R.id.nav_edit -> {
-                    startActivity(Intent(this, SettingsView::class.java))
-                    true
-                }
-                else -> false
-            }
-        }
-
-        loadMarkers()
+        presenter.doPopulateMap()
     }
 
-    private fun loadMarkers() {
+    fun showBookshopMarkers(bookshops: List<Bookshop>) {
         mapView.overlays.clear()
         mapView.overlays.add(CopyrightOverlay(this))
-
-        val bookshops = AppData.bookshops.findAll()
-
-        if (bookshops.isEmpty()) {
-            txtTitle.text = "No bookshops found"
-            txtDescription.text = "Add a bookshop to view it on the map."
-            imgPlace.visibility = View.GONE
-            mapEditButton.visibility = View.GONE
-
-            mapView.controller.setZoom(12.0)
-            mapView.controller.setCenter(GeoPoint(52.245954, -7.139539))
-            mapView.invalidate()
-            return
-        }
 
         val points = ArrayList<GeoPoint>()
 
@@ -138,7 +82,7 @@ class MapListView : AppCompatActivity() {
             }
 
             marker.setOnMarkerClickListener { _, _ ->
-                displayShop(shop)
+                presenter.doMarkerSelected(shop)
                 true
             }
 
@@ -148,21 +92,35 @@ class MapListView : AppCompatActivity() {
         if (points.size == 1) {
             mapView.controller.setZoom(16.0)
             mapView.controller.setCenter(points.first())
-            displayShop(bookshops.first())
+            showShopDetails(bookshops.first())
         } else {
-            val boundingBox = BoundingBox.fromGeoPoints(points)
-            mapView.post {
-                mapView.zoomToBoundingBox(boundingBox, true, 100)
+            try {
+                val boundingBox = BoundingBox.fromGeoPoints(points)
+                mapView.post {
+                    mapView.zoomToBoundingBox(boundingBox, true, 100)
+                }
+            } catch (_: Exception) {
+                mapView.controller.setZoom(14.0)
+                mapView.controller.setCenter(points.first())
             }
-            displayShop(bookshops.first())
+            showShopDetails(bookshops.first())
         }
 
         mapView.invalidate()
     }
 
-    private fun displayShop(shop: Bookshop) {
-        selectedBookshop = shop
+    fun showEmptyMap() {
+        txtTitle.text = "No bookshops found"
+        txtDescription.text = "Add a bookshop to view it on the map."
+        imgPlace.visibility = View.GONE
+        mapEditButton.visibility = View.GONE
 
+        mapView.controller.setZoom(12.0)
+        mapView.controller.setCenter(GeoPoint(52.245954, -7.139539))
+        mapView.invalidate()
+    }
+
+    fun showShopDetails(shop: Bookshop) {
         txtTitle.text = shop.name
         txtDescription.text = "${shop.address}\n${shop.description}"
 
@@ -183,7 +141,7 @@ class MapListView : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mapView.onResume()
-        loadMarkers()
+        presenter.doPopulateMap()
     }
 
     override fun onPause() {

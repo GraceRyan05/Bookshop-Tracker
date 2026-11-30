@@ -12,14 +12,13 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
-import org.setu.bookshoptracker.AppData
 import org.setu.bookshoptracker.R
+import org.setu.bookshoptracker.main.Bookshop
 
 class MapPickerView : AppCompatActivity() {
 
     private lateinit var presenter: MapPickerPresenter
     private lateinit var map: MapView
-    private var selectedPoint: GeoPoint? = null
     private var marker: Marker? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,43 +33,33 @@ class MapPickerView : AppCompatActivity() {
         map.setTileSource(TileSourceFactory.MAPNIK)
         map.setMultiTouchControls(true)
 
-        val lat = intent.getDoubleExtra("latitude", 52.245954)
-        val lon = intent.getDoubleExtra("longitude", -7.139539)
-        val title = intent.getStringExtra("title") ?: "Selected Location"
-        val start = GeoPoint(lat, lon)
-
-        map.controller.setZoom(18.0)
-        map.controller.setCenter(start)
-        setSelectedPoint(start, title)
-        showExistingMarkers()
+        presenter.doInitMap()
 
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
-                setSelectedPoint(point, title)
+                presenter.doSetLocation(point)
                 return true
             }
 
             override fun longPressHelper(point: GeoPoint): Boolean {
-                setSelectedPoint(point, title)
+                presenter.doSetLocation(point)
                 return true
             }
         }
         map.overlays.add(MapEventsOverlay(receiver))
 
         findViewById<Button>(R.id.confirmLocationButton).setOnClickListener {
-            val point = selectedPoint ?: return@setOnClickListener
-            val result = intent
-                .putExtra("latitude", point.latitude)
-                .putExtra("longitude", point.longitude)
-
-            setResult(RESULT_OK, result)
-            finish()
+            presenter.doConfirmLocation()
         }
     }
 
-    private fun setSelectedPoint(point: GeoPoint, title: String) {
-        selectedPoint = point
+    fun initMapPosition(start: GeoPoint, title: String) {
+        map.controller.setZoom(18.0)
+        map.controller.setCenter(start)
+        showSelectedMarker(start, title)
+    }
 
+    fun showSelectedMarker(point: GeoPoint, title: String) {
         if (marker == null) {
             marker = Marker(map).apply {
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -83,6 +72,28 @@ class MapPickerView : AppCompatActivity() {
         map.invalidate()
     }
 
+    fun showExistingBookshopMarkers(bookshops: List<Bookshop>) {
+        bookshops.forEach { shop ->
+            val point = GeoPoint(shop.lat, shop.lng)
+
+            val shopMarker = Marker(map).apply {
+                position = point
+                title = shop.name
+                snippet = shop.address
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            }
+
+            map.overlays.add(shopMarker)
+        }
+
+        map.invalidate()
+    }
+
+    fun finishWithResult(intent: Intent) {
+        setResult(RESULT_OK, intent)
+        finish()
+    }
+
     override fun onResume() {
         super.onResume()
         map.onResume()
@@ -91,30 +102,5 @@ class MapPickerView : AppCompatActivity() {
     override fun onPause() {
         map.onPause()
         super.onPause()
-    }
-
-    private fun showExistingMarkers() {
-        val bookshops = AppData.bookshops.findAll()
-
-        bookshops.forEach { shop ->
-            val point = GeoPoint(
-                shop.lat,
-                shop.lng
-            )
-
-            val shopMarker = Marker(map).apply {
-                position = point
-                title = shop.name
-                snippet = shop.address
-                setAnchor(
-                    Marker.ANCHOR_CENTER,
-                    Marker.ANCHOR_BOTTOM
-                )
-            }
-
-            map.overlays.add(shopMarker)
-        }
-
-        map.invalidate()
     }
 }
