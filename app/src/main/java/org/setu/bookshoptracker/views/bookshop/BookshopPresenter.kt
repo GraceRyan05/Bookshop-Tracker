@@ -1,7 +1,9 @@
 package org.setu.bookshoptracker.views.bookshop
 
 import android.app.Activity.RESULT_OK
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,9 @@ import org.setu.bookshoptracker.views.mainmenu.MainMenuView
 import org.setu.bookshoptracker.views.mappicker.MapPickerView
 import org.setu.bookshoptracker.views.settings.SettingsView
 import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 class BookshopPresenter(private val view: BookshopView) {
 
@@ -22,6 +27,7 @@ class BookshopPresenter(private val view: BookshopView) {
     private var selectedImageUri: Uri? = null
 
     private lateinit var imagePickerLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var cameraLauncher: ActivityResultLauncher<Void?>
     private lateinit var mapPickerLauncher: ActivityResultLauncher<Intent>
 
     init {
@@ -35,9 +41,14 @@ class BookshopPresenter(private val view: BookshopView) {
                 if (found != null) {
                     bookshop = found.copy()
                 }
-                view.showBookshop(bookshop)
-                Timber.i("Presenter: Editing bookshop id=${bookshop.id}")
             }
+        }
+    }
+
+    fun doLoadExistingBookshop() {
+        if (edit) {
+            view.showBookshop(bookshop)
+            Timber.i("Presenter: Loaded existing bookshop id=${bookshop.id}")
         }
     }
 
@@ -60,6 +71,20 @@ class BookshopPresenter(private val view: BookshopView) {
             }
         }
 
+        cameraLauncher = view.registerForActivityResult(
+            ActivityResultContracts.TakePicturePreview()
+        ) { bitmap: Bitmap? ->
+            if (bitmap != null) {
+                val uri = saveBitmap(bitmap)
+                if (uri != null) {
+                    selectedImageUri = uri
+                    bookshop.imageUri = uri.toString()
+                    view.updateImage(uri)
+                    Timber.i("Presenter: Camera photo saved URI=$uri")
+                }
+            }
+        }
+
         mapPickerLauncher = view.registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
@@ -72,6 +97,29 @@ class BookshopPresenter(private val view: BookshopView) {
                     Timber.i("Presenter: Location updated lat=${bookshop.lat}, lng=${bookshop.lng}")
                 }
             }
+        }
+    }
+
+    fun doTakePhoto() {
+        try {
+            cameraLauncher.launch(null)
+        } catch (e: ActivityNotFoundException) {
+            view.showError("No camera app available")
+        }
+    }
+
+    private fun saveBitmap(bitmap: Bitmap): Uri? {
+        return try {
+            val dir = File(view.filesDir, "images").apply { mkdirs() }
+            val file = File(dir, "bookshop_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            Uri.fromFile(file)
+        } catch (e: IOException) {
+            Timber.e("Error saving photo: ${e.message}")
+            view.showError("Could not save photo")
+            null
         }
     }
 

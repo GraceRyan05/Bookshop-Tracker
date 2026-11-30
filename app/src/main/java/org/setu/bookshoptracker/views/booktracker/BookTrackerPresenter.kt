@@ -17,6 +17,9 @@ class BookTrackerPresenter(private val view: BookTrackerView) {
 
     init {
         bookshopId = view.intent.getLongExtra("bookshopId", -1L)
+    }
+
+    fun doSetupShopTitle() {
         val bookshop = AppData.bookshops.findOne(bookshopId)
         if (bookshop != null) {
             view.showShopTitle("Books Bought at ${bookshop.name}")
