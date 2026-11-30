@@ -1,6 +1,5 @@
 package org.setu.bookshoptracker.views.allbooks
 
-import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SearchView
@@ -12,14 +11,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.chip.ChipGroup
-import org.setu.bookshoptracker.AppData
 import org.setu.bookshoptracker.R
 import org.setu.bookshoptracker.adapters.BookAdapter
-import org.setu.bookshoptracker.main.ReadFilter
-import org.setu.bookshoptracker.views.bookshop.BookshopView
-import org.setu.bookshoptracker.views.bookshoplist.BookshopListView
-import org.setu.bookshoptracker.views.mainmenu.MainMenuView
-import org.setu.bookshoptracker.views.settings.SettingsView
+import org.setu.bookshoptracker.main.Book
 
 class AllBooksView : AppCompatActivity() {
 
@@ -27,7 +21,6 @@ class AllBooksView : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: BookAdapter
     private lateinit var searchBookView: SearchView
-    private var currentFilter = ReadFilter.ALL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,84 +39,48 @@ class AllBooksView : AppCompatActivity() {
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         adapter = BookAdapter(
-            books = AppData.books.findAllAndFilter(currentFilter),
-            onReadToggle = { book ->
-                AppData.books.update(book)
-                refreshList()
-            },
-            onDelete = { book ->
-                AppData.books.delete(book.id)
-                refreshList()
-            }
+            books = presenter.getFilteredBooks(),
+            onReadToggle = { book -> presenter.doToggleRead(book) },
+            onDelete = { book -> presenter.doDeleteBook(book) }
         )
         recyclerView.adapter = adapter
 
         val chipGroup = findViewById<ChipGroup>(R.id.readFilterChipGroup)
         chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            currentFilter = when (checkedIds.firstOrNull()) {
-                R.id.chipRead -> ReadFilter.READ_ONLY
-                R.id.chipUnread -> ReadFilter.UNREAD_ONLY
-                else -> ReadFilter.ALL
-            }
-            refreshList()
+            presenter.doSetFilter(checkedIds.firstOrNull() ?: -1)
         }
 
         searchBookView = findViewById(R.id.searchBookView)
         searchBookView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
-                refreshList()
+                presenter.doRefreshList()
                 return true
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                refreshList()
+                presenter.doRefreshList()
                 return true
             }
         })
 
         val returnButton = findViewById<Button>(R.id.returnButton)
-        returnButton.setOnClickListener {
-            finish()
-        }
+        returnButton.setOnClickListener { finish() }
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigationView)
         bottomNav.selectedItemId = R.id.nav_books
-
-        bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> {
-                    startActivity(Intent(this, MainMenuView::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_bookshops -> {
-                    startActivity(Intent(this, BookshopListView::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_add -> {
-                    startActivity(Intent(this, BookshopView::class.java))
-                    true
-                }
-                R.id.nav_books -> true
-                R.id.nav_edit -> {
-                    startActivity(Intent(this, SettingsView::class.java))
-                    true
-                }
-                else -> false
-            }
-        }
+        bottomNav.setOnItemSelectedListener { item -> presenter.doNavigate(item.itemId) }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshList()
+        presenter.doRefreshList()
     }
 
-    private fun refreshList() {
-        if (::adapter.isInitialized) {
-            val query = if (::searchBookView.isInitialized) searchBookView.query.toString() else ""
-            adapter.updateBooks(AppData.books.findAllAndFilter(currentFilter, query))
-        }
+    fun showBooks(books: List<Book>) {
+        adapter.updateBooks(books)
+    }
+
+    fun getSearchQuery(): String {
+        return if (::searchBookView.isInitialized) searchBookView.query.toString() else ""
     }
 }

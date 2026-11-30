@@ -12,17 +12,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import org.setu.bookshoptracker.AppData
 import org.setu.bookshoptracker.R
 import org.setu.bookshoptracker.adapters.BookshopAdapter
 import org.setu.bookshoptracker.main.Bookshop
 import org.setu.bookshoptracker.main.BookshopListener
-import org.setu.bookshoptracker.views.allbooks.AllBooksView
-import org.setu.bookshoptracker.views.bookshop.BookshopView
-import org.setu.bookshoptracker.views.booktracker.BookTrackerView
 import org.setu.bookshoptracker.views.mainmenu.MainMenuView
-import org.setu.bookshoptracker.views.settings.SettingsView
-import timber.log.Timber
 
 class BookshopListView : AppCompatActivity(), BookshopListener {
 
@@ -47,13 +41,9 @@ class BookshopListView : AppCompatActivity(), BookshopListener {
         recyclerView = findViewById(R.id.bookshopsRecyclerView)
 
         adapter = BookshopAdapter(
-            bookshops = AppData.bookshops.findAll(),
+            bookshops = presenter.getBookshops(),
             listener = this,
-            onManageBooks = { bookshop ->
-                val intent = Intent(this, BookTrackerView::class.java)
-                intent.putExtra("bookshopId", bookshop.id)
-                startActivity(intent)
-            }
+            onManageBooks = { bookshop -> presenter.doManageBooks(bookshop) }
         )
 
         recyclerView.layoutManager = LinearLayoutManager(this)
@@ -62,12 +52,12 @@ class BookshopListView : AppCompatActivity(), BookshopListener {
         searchView = findViewById(R.id.searchView)
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
-                performSearch(query.orEmpty())
+                presenter.doSearch(query.orEmpty())
                 return true
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                performSearch(newText.orEmpty())
+                presenter.doSearch(newText.orEmpty())
                 return true
             }
         })
@@ -80,67 +70,38 @@ class BookshopListView : AppCompatActivity(), BookshopListener {
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigationView)
         bottomNav.selectedItemId = R.id.nav_bookshops
-
-        bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> {
-                    startActivity(Intent(this, MainMenuView::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_bookshops -> true
-                R.id.nav_add -> {
-                    startActivity(Intent(this, BookshopView::class.java))
-                    true
-                }
-                R.id.nav_books -> {
-                    startActivity(Intent(this, AllBooksView::class.java))
-                    true
-                }
-                R.id.nav_edit -> {
-                    startActivity(Intent(this, SettingsView::class.java))
-                    true
-                }
-                else -> false
-            }
-        }
+        bottomNav.setOnItemSelectedListener { item -> presenter.doNavigate(item.itemId) }
     }
 
     override fun onResume() {
         super.onResume()
         if (::adapter.isInitialized) {
             val query = if (::searchView.isInitialized) searchView.query.toString() else ""
-            performSearch(query)
+            presenter.doSearch(query)
         }
     }
 
     override fun onBookshopClick(bookshop: Bookshop) {
-        Timber.d("Editing bookshop: id=${bookshop.id}")
-        val intent = Intent(this, BookshopView::class.java)
-        intent.putExtra("id", bookshop.id)
-        startActivity(intent)
+        presenter.doEditBookshop(bookshop)
     }
 
     override fun onBookshopLongClick(bookshop: Bookshop): Boolean {
-        confirmDeleteBookshop(bookshop)
+        presenter.doConfirmDeleteBookshop(bookshop)
         return true
     }
 
-    private fun confirmDeleteBookshop(bookshop: Bookshop) {
+    fun showBookshops(bookshops: List<Bookshop>) {
+        adapter.updateBookshops(bookshops)
+    }
+
+    fun showDeleteConfirmationDialog(bookshop: Bookshop) {
         AlertDialog.Builder(this)
             .setTitle("Delete Bookshop")
             .setMessage("Are you sure you want to delete '${bookshop.name}'?")
             .setPositiveButton("Delete") { _, _ ->
-                AppData.bookshops.delete(bookshop.id)
-                val query = searchView.query.toString()
-                performSearch(query)
+                presenter.doDeleteBookshop(bookshop.id)
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun performSearch(query: String) {
-        val filteredShops = AppData.bookshops.search(query = query)
-        adapter.updateBookshops(filteredShops)
     }
 }
